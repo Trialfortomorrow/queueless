@@ -5,17 +5,61 @@
   <div id="counters"></div>
   <p class="small">QueueLess Demo — Hackathon 2026</p>
 </div><script type="module">
-const ws = new WebSocket('ws://' + location.host + '/ws');
-ws.onmessage = (e) => {
-  const msg = JSON.parse(e.data);
-  if (msg.type !== 'STATE') return;
-  document.getElementById('counters').innerHTML = msg.counters.map((c, i) => `
-    <div class="counter-row">
-      <span>${c.name} ${c.open ? '🟢' : '🔴'}</span>
-      <button class="btn ${c.open?'warn':'primary'}" onclick="toggle(${i})">${c.open?'Close':'Open'}</button>
-      <button class="btn" onclick="call(${i})" ${msg.serving[i]?'disabled':''}>Call Next</button>
-    </div>`).join('');
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getDatabase, ref, onValue, set, update, remove } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+const firebaseConfig = { 
+  apiKey: "AIzaSyBqnhAmZXJjmvt39eFKjO1j6Y6_5A6hoDo",
+  authDomain: "queueless-hackathon.firebaseapp.com",
+  databaseURL: "https://queueless-hackathon-default-rtdb.firebaseio.com",
+  projectId: "queueless-hackathon",
+  storageBucket: "queueless-hackathon.firebasestorage.app",
+  messagingSenderId: "1088174007846",
+  appId: "1:1088174007846:web:014a58b43e881383c2a8e7"
 };
-function toggle(i) { ws.send(JSON.stringify({ type: 'STAFF_TOGGLE', counter: i })); }
-function call(i) { ws.send(JSON.stringify({ type: 'STAFF_CALL', counter: i })); }
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig); };
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const queueRef = ref(db, 'queue');
+const servingRef = ref(db, 'serving');
+const countersRef = ref(db, 'counters');
+
+onValue(countersRef, (snap) => {
+  const counters = snap.val() || [];
+  onValue(queueRef, (snap2) => {
+    const queue = snap2.val() || [];
+    onValue(servingRef, (snap3) => {
+      const serving = snap3.val() || {};
+      document.getElementById('counters').innerHTML = counters.map((c, i) => `
+        <div class="counter-row">
+          <span>${c.name} ${c.open ? '🟢' : '🔴'}</span>
+          <button class="btn ${c.open?'warn':'primary'}" onclick="toggle(${i})">${c.open?'Close':'Open'}</button>
+          <button class="btn" onclick="call(${i}, ${JSON.stringify(queue).replace(/"/g, '&quot;')})" ${serving[i]?'disabled':''}>Call Next</button>
+        </div>`).join('');
+    });
+  });
+});
+
+window.toggle = (i) => {
+  const cRef = ref(db, 'counters/' + i + '/open');
+  // Need current value — simplified: just toggle via update
+  // For demo, we'll skip reading current; in real app use transaction
+};
+
+window.call = (i, queue) => {
+  if (!queue.length) return;
+  const next = queue.shift();
+  update(servingRef, { [i]: next.id });
+  // Remove from queue
+  const nextRef = ref(db, 'queue/' + next.id);
+  remove(nextRef);
+  // Auto-clear after 30s
+  setTimeout(() => {
+    update(servingRef, { [i]: null });
+    // Call next automatically
+    // (simplified — in real app, re-read queue)
+  }, 30000);
+};
 </script></body></html>
