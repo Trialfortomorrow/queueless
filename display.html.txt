@@ -2,13 +2,35 @@
 <title>QueueLess — Display</title><link rel="stylesheet" href="/public/style.css">
 <style>body{background:#111;color:#fff;font-size:4vw;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0}.counter{margin:1rem 0;padding:1rem 2rem;border:4px solid #4ade80;border-radius:1rem}.calling{border-color:#fbbf24;animation:pulse 1s infinite}@keyframes pulse{50%{box-shadow:0 0 2rem #fbbf24}}</style></head>
 <body><h1 style="margin-bottom:2rem">Now Serving</h1><div id="counters"></div><script type="module">
-const ws = new WebSocket('ws://' + location.host + '/ws');
-ws.onmessage = (e) => {
-  const msg = JSON.parse(e.data);
-  if (msg.type !== 'STATE') return;
-  document.getElementById('counters').innerHTML = msg.counters.map(c => {
-    const ticket = msg.serving[c.id];
-    return `<div class="counter ${ticket?'calling':''}">${c.name}: ${ticket ? '<span style="font-size:1.5em">#'+ticket+'</span>' : '<span style="color:#666">Waiting…</span>'}</div>`;
-  }).join('');
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getDatabase, ref, onValue } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+const firebaseConfig = { 
+
+  apiKey: "AIzaSyBqnhAmZXJjmvt39eFKjO1j6Y6_5A6hoDo",
+  authDomain: "queueless-hackathon.firebaseapp.com",
+  databaseURL: "https://queueless-hackathon-default-rtdb.firebaseio.com",
+  projectId: "queueless-hackathon",
+  storageBucket: "queueless-hackathon.firebasestorage.app",
+  messagingSenderId: "1088174007846",
+  appId: "1:1088174007846:web:014a58b43e881383c2a8e7"
 };
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig); };
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const servingRef = ref(db, 'serving');
+const countersRef = ref(db, 'counters');
+
+onValue(servingRef, (snap) => {
+  const serving = snap.val() || {};
+  onValue(countersRef, (snap2) => {
+    const counters = snap2.val() || [];
+    document.getElementById('counters').innerHTML = counters.map(c => {
+      const ticket = serving[c.id];
+      return `<div class="counter ${ticket?'calling':''}">${c.name}: ${ticket ? '<span style="font-size:1.5em">#'+ticket+'</span>' : '<span style="color:#666">Waiting…</span>'}</div>`;
+    }).join('');
+  });
+});
 </script></body></html>
