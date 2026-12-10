@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QueueLess — Join Queue</title><link rel="stylesheet" href="/public/style.css"></head>
+<body><div class="card" id="app">
+  <h1>QueueLess</h1>
+  <div id="state" class="hidden">
+    <p class="big">Your Ticket: <span id="ticket">—</span></p>
+    <p>Position: <span id="pos">—</span> | Est. Wait: <span id="wait">—</span> min</p>
+    <button id="arrived" class="btn">I'm Here</button>
+  </div>
+  <div id="join" class="hidden"><button class="btn primary" onclick="join()">Join Queue</button></div>
+  <p class="small">Powered by hackathon magic ✨</p>
+</div><script type="module">
+const ws = new WebSocket('ws://' + location.host + '/ws');
+const $ = (s) => document.querySelector(s);
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'STATE') render(msg);
+  if (msg.type === 'TICKET') { localStorage.setItem('ticket', msg.ticket); render(msg); }
+};
+function render(s) {
+  const my = Number(localStorage.getItem('ticket') || 0);
+  if (!my) return $('#join').classList.remove('hidden'), $('#state').classList.add('hidden');
+  $('#join').classList.add('hidden'); $('#state').classList.remove('hidden');
+  $('#ticket').textContent = my;
+  const idx = s.queue.findIndex(t => t.id === my);
+  if (idx >= 0) { $('#pos').textContent = idx + 1; $('#wait').textContent = s.queue[idx].wait; }
+  else { $('#pos').textContent = '—'; $('#wait').textContent = 'Called!'; $('#arrived').disabled = true; }
+}
+function join() { ws.send(JSON.stringify({ type: 'JOIN' })); }
+$('#arrived').onclick = () => alert('Thanks for coming! Staff will assist you.');
+</script></body></html>

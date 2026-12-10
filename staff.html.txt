@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QueueLess — Staff</title><link rel="stylesheet" href="/public/style.css"></head>
+<body><div class="card" style="max-width:600px;margin:2rem auto">
+  <h1>Staff Control</h1>
+  <div id="counters"></div>
+  <p class="small">QueueLess Demo — Hackathon 2026</p>
+</div><script type="module">
+const ws = new WebSocket('ws://' + location.host + '/ws');
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type !== 'STATE') return;
+  document.getElementById('counters').innerHTML = msg.counters.map((c, i) => `
+    <div class="counter-row">
+      <span>${c.name} ${c.open ? '🟢' : '🔴'}</span>
+      <button class="btn ${c.open?'warn':'primary'}" onclick="toggle(${i})">${c.open?'Close':'Open'}</button>
+      <button class="btn" onclick="call(${i})" ${msg.serving[i]?'disabled':''}>Call Next</button>
+    </div>`).join('');
+};
+function toggle(i) { ws.send(JSON.stringify({ type: 'STAFF_TOGGLE', counter: i })); }
+function call(i) { ws.send(JSON.stringify({ type: 'STAFF_CALL', counter: i })); }
+</script></body></html>

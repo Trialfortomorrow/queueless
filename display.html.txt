@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QueueLess — Display</title><link rel="stylesheet" href="/public/style.css">
+<style>body{background:#111;color:#fff;font-size:4vw;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0}.counter{margin:1rem 0;padding:1rem 2rem;border:4px solid #4ade80;border-radius:1rem}.calling{border-color:#fbbf24;animation:pulse 1s infinite}@keyframes pulse{50%{box-shadow:0 0 2rem #fbbf24}}</style></head>
+<body><h1 style="margin-bottom:2rem">Now Serving</h1><div id="counters"></div><script type="module">
+const ws = new WebSocket('ws://' + location.host + '/ws');
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type !== 'STATE') return;
+  document.getElementById('counters').innerHTML = msg.counters.map(c => {
+    const ticket = msg.serving[c.id];
+    return `<div class="counter ${ticket?'calling':''}">${c.name}: ${ticket ? '<span style="font-size:1.5em">#'+ticket+'</span>' : '<span style="color:#666">Waiting…</span>'}</div>`;
+  }).join('');
+};
+</script></body></html>
