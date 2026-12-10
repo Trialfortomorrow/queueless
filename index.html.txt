@@ -10,22 +10,64 @@
   <div id="join" class="hidden"><button class="btn primary" onclick="join()">Join Queue</button></div>
   <p class="small">Powered by hackathon magic ✨</p>
 </div><script type="module">
-const ws = new WebSocket('ws://' + location.host + '/ws');
-const $ = (s) => document.querySelector(s);
-ws.onmessage = (e) => {
-  const msg = JSON.parse(e.data);
-  if (msg.type === 'STATE') render(msg);
-  if (msg.type === 'TICKET') { localStorage.setItem('ticket', msg.ticket); render(msg); }
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getDatabase, ref, push, onValue, set, remove, onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBqnhAmZXJjmvt39eFKjO1j6Y6_5A6hoDo",
+  authDomain: "queueless-hackathon.firebaseapp.com",
+  databaseURL: "https://queueless-hackathon-default-rtdb.firebaseio.com",
+  projectId: "queueless-hackathon",
+  storageBucket: "queueless-hackathon.firebasestorage.app",
+  messagingSenderId: "1088174007846",
+  appId: "1:1088174007846:web:014a58b43e881383c2a8e7"
 };
-function render(s) {
-  const my = Number(localStorage.getItem('ticket') || 0);
-  if (!my) return $('#join').classList.remove('hidden'), $('#state').classList.add('hidden');
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const queueRef = ref(db, 'queue');
+const servingRef = ref(db, 'serving');
+const countersRef = ref(db, 'counters');
+
+// Initialize counters once
+set(countersRef, [
+  { id: 0, name: 'Counter 1', open: true },
+  { id: 1, name: 'Counter 2', open: true },
+  { id: 2, name: 'Counter 3', open: true },
+  { id: 3, name: 'Express', open: true }
+]);
+
+const $ = (s) => document.querySelector(s);
+let myTicket = localStorage.getItem('ticket');
+
+// Real-time listeners
+onValue(queueRef, (snap) => render(snap.val() || []));
+onValue(servingRef, (snap) => renderServing(snap.val() || {}));
+
+function render(queue) {
+  if (!myTicket) return $('#join').classList.remove('hidden'), $('#state').classList.add('hidden');
   $('#join').classList.add('hidden'); $('#state').classList.remove('hidden');
-  $('#ticket').textContent = my;
-  const idx = s.queue.findIndex(t => t.id === my);
-  if (idx >= 0) { $('#pos').textContent = idx + 1; $('#wait').textContent = s.queue[idx].wait; }
+  $('#ticket').textContent = myTicket;
+  const idx = queue.findIndex(t => t.id == myTicket);
+  if (idx >= 0) { $('#pos').textContent = idx + 1; $('#wait').textContent = Math.round(queue.length * 1.2); }
   else { $('#pos').textContent = '—'; $('#wait').textContent = 'Called!'; $('#arrived').disabled = true; }
 }
-function join() { ws.send(JSON.stringify({ type: 'JOIN' })); }
+
+function renderServing(serving) {
+  // Optional: update UI when called
+}
+
+async function join() {
+  const ticket = Date.now().toString().slice(-6); // 6-digit ticket
+  myTicket = ticket;
+  localStorage.setItem('ticket', ticket);
+  await push(queueRef, { id: ticket, joinedAt: Date.now() });
+  // Auto-remove if they close tab
+  const myRef = ref(db, 'queue/' + ticket);
+  onDisconnect(myRef).remove();
+}
 $('#arrived').onclick = () => alert('Thanks for coming! Staff will assist you.');
 </script></body></html>
